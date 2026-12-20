@@ -114,9 +114,9 @@ class Record
         return $this->get(self::LOCALE);
     }
 
-    public function setLocale(string $locale): bool
+    public function setLocale(string $locale, null|DateInterval|DateTimeInterface|int $ttl = null): bool
     {
-        return $this->set(self::LOCALE, $locale);
+        return $this->set(self::LOCALE, $locale, $ttl);
     }
 
     public function increment(string $key, mixed $value = 1, bool $public = false): bool|int

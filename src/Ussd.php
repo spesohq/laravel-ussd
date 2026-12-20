@@ -6,6 +6,7 @@ use Closure;
 use DateInterval;
 use DateTimeInterface;
 use Exception;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -121,24 +122,11 @@ class Ussd
 
         $record = new Record($this->storeName, $this->context->uid(), $this->context->gid());
 
-        if (ContinuingMode::CONTINUE === $this->continuingMode && !$record->has(static::CURB) && $spur = $record->get(static::SPUR, public: true)) {
-            $record->setMany([static::HEAL => $spur, static::CURB => true]);
-        } elseif (ContinuingMode::CONFIRM === $this->continuingMode && $record->has(static::HALT) && $spur = $record->get(static::SPUR, public: true)) {
-            throw_unless(
-                $this->continuingState instanceof ContinueState,
-                InvalidContinueStateException::class,
-                isset($this->continuingState) ? $this->continuingState::class : null
-            );
-
-            $record->forget(static::HALT);
-            $record->set(static::CURB, true);
-
-            if ($this->continuingState->confirm()->decide($this->context->input())) {
-                $record->set(static::HEAL, $spur);
-            }
-        }
+        $resuming = $this->resume($record);
 
         if ($rid = $record->get(static::HEAL)) {
+            $this->remember($record, [static::HEAL => $rid, static::CURB => true]);
+
             $record = new Record($this->storeName, $rid, $this->context->gid());
         }
 
@@ -154,17 +142,20 @@ class Ussd
                 ActiveStateNotFoundException::class
             );
 
-            $nextState = App::make($nextState);
+            // The input that resumes a session was never meant as an answer to its last screen.
+            if (!$resuming) {
+                $nextState = App::make($nextState);
 
-            $nextState = $this->next($nextState);
+                $nextState = $this->next($nextState);
 
-            $nextState = $this->actionable($nextState);
+                $nextState = $this->actionable($nextState);
+            }
 
-            $record->set(static::LIVE, $nextState);
-        } elseif (ContinuingMode::CONFIRM === $this->continuingMode && !$record->has(static::CURB) && $record->has(static::SPUR, true)) {
+            $this->keepAlive($record, $nextState);
+        } elseif (ContinuingMode::CONFIRM === $this->continuingMode && !$rid && !$record->has(static::CURB) && $record->has(static::SPUR, true)) {
             $nextState = $this->continuingState::class;
 
-            $record->set(static::HALT, true);
+            $this->remember($record, [static::HALT => true]);
         } else {
             throw_unless(
                 isset($this->initialState),
@@ -175,13 +166,10 @@ class Ussd
 
             $nextState = $this->actionable($nextState);
 
-            $record->setMany([
-                static::LIVE => $nextState,
-                static::INIT => true,
-            ]);
+            $this->keepAlive($record, $nextState);
 
             if (ContinuingMode::START !== $this->continuingMode) {
-                $record->set(static::SPUR, $this->context->uid(), $this->continuingTtl, true);
+                $record->set(static::SPUR, $rid ?? $this->context->uid(), $this->continuingTtl, true);
             }
         }
 
@@ -196,6 +184,111 @@ class Ussd
         [$content, $more] = $this->limit($state, $menu);
 
         return [trim($content), $this->terminating($state, $more)];
+    }
+
+    private function resume(Record $record): bool
+    {
+        if (ContinuingMode::START === $this->continuingMode) {
+            return false;
+        }
+
+        // A session that already has its own screen is being answered, not resumed.
+        if ($record->has(static::INIT)) {
+            return false;
+        }
+
+        $spur = $record->get(static::SPUR, public: true);
+
+        if (!$spur) {
+            return false;
+        }
+
+        if (ContinuingMode::CONTINUE === $this->continuingMode) {
+            if ($record->has(static::CURB)) {
+                return false;
+            }
+
+            $this->remember($record, [static::HEAL => $spur, static::CURB => true]);
+
+            return true;
+        }
+
+        if (!$record->has(static::HALT)) {
+            return false;
+        }
+
+        throw_unless(
+            $this->continuingState instanceof ContinueState,
+            InvalidContinueStateException::class,
+            isset($this->continuingState) ? $this->continuingState::class : null
+        );
+
+        $record->forget(static::HALT);
+        $this->remember($record, [static::CURB => true]);
+
+        if (!$this->continuingState->confirm()->decide($this->context->input())) {
+            return false;
+        }
+
+        $this->remember($record, [static::HEAL => $spur]);
+
+        return true;
+    }
+
+    /** Every answer restarts the clock on the whole session, not only on the values that changed. */
+    private function keepAlive(Record $record, string $state): void
+    {
+        $values = [static::LIVE => $state, static::INIT => true];
+
+        foreach ([static::STACK, $this->stateKey($state, 'page'), $this->stateKey($state, 'limit')] as $key) {
+            if ($record->has($key)) {
+                $values[$key] = $record->get($key);
+            }
+        }
+
+        $this->remember($record, $values);
+
+        if ($locale = $record->locale()) {
+            $record->setLocale($locale, $this->lifetime());
+        }
+    }
+
+    private function remember(Record $record, array $values): void
+    {
+        $record->setMany($values, $this->lifetime());
+    }
+
+    /** A session has to outlive its own lifetime when a redial may still resume it. */
+    private function lifetime(): ?int
+    {
+        $sessionTtl = config('ussd.session_ttl');
+
+        if (null === $sessionTtl) {
+            return null;
+        }
+
+        if (ContinuingMode::START === $this->continuingMode || null === $this->continuingTtl) {
+            return (int) $sessionTtl;
+        }
+
+        return max((int) $sessionTtl, $this->seconds($this->continuingTtl));
+    }
+
+    private function seconds(DateInterval|DateTimeInterface|int $ttl): int
+    {
+        if (is_int($ttl)) {
+            return $ttl;
+        }
+
+        $now = Carbon::now();
+        $end = $ttl instanceof DateInterval ? $now->copy()->add($ttl) : $ttl;
+
+        return $end->getTimestamp() - $now->getTimestamp();
+    }
+
+    private function stateKey(string $state, string $suffix): string
+    {
+        return Str::of($state)->replace('\\', '')->snake()->append("_{$suffix}")->value();
     }
 
     private function next(State $state): string
@@ -231,11 +324,11 @@ class Ussd
                 );
 
                 /** @var Record */ $record =  App::make(Record::class);
-                $limitId = Str::of($state::class)->replace('\\', '')->snake()->append('_limit')->value();
+                $limitId = $this->stateKey($state::class, 'limit');
                 $limit = $record->get($limitId, 1);
 
                 if (count($items) > $limit) {
-                    $record->set($limitId, $limit + 1);
+                    $this->remember($record, [$limitId => $limit + 1]);
                 } else {
                     continue;
                 }
@@ -262,13 +355,13 @@ class Ussd
                     if (class_uses($state)[WithPagination::class] ?? null) {
                         /** @var WithPagination $state */
                         /** @var Record */ $record =  App::make(Record::class);
-                        $pageId = Str::of($state::class)->replace('\\', '')->snake()->append('_page')->value();
+                        $pageId = $this->stateKey($state::class, 'page');
                         $page = $record->get($pageId, 1);
 
                         if ('next' === $key && $state->hasNextPage()) {
-                            $record->set($pageId, $page + 1);
+                            $this->remember($record, [$pageId => $page + 1]);
                         } elseif ('previous' === $key && $state->hasPreviousPage()) {
-                            $record->set($pageId, $page - 1);
+                            $this->remember($record, [$pageId => $page - 1]);
                         } else {
                             continue;
                         }
@@ -278,11 +371,11 @@ class Ussd
                         $attributes = $reflected->getAttributes(Truncate::class);
 
                         if (count($attributes) > 0) {
-                            $limitId = Str::of($state::class)->replace('\\', '')->snake()->append('_limit')->value();
+                            $limitId = $this->stateKey($state::class, 'limit');
                             $limit = $record->get($limitId, 1);
 
                             if ($limit > 1) {
-                                $record->set($limitId, 1);
+                                $this->remember($record, [$limitId => 1]);
                             }
                         }
                     }
@@ -365,7 +458,7 @@ class Ussd
         $stack = $record->get(static::STACK, []);
         $stack[] = $state;
 
-        $record->set(static::STACK, $stack);
+        $this->remember($record, [static::STACK => $stack]);
     }
 
     private function popBackState(Record $record): ?string
@@ -378,7 +471,7 @@ class Ussd
 
         $previous = array_pop($stack);
 
-        $record->set(static::STACK, $stack);
+        $this->remember($record, [static::STACK => $stack]);
 
         return $previous;
     }
@@ -429,7 +522,7 @@ class Ussd
             );
 
             /** @var Record */ $record =  App::make(Record::class);
-            $limitId = Str::of($state::class)->replace('\\', '')->snake()->append('_limit')->value();
+            $limitId = $this->stateKey($state::class, 'limit');
             $limit = $record->get($limitId, 1);
 
             return [

@@ -105,6 +105,14 @@ final class MenuTest extends TestCase
         );
     }
 
+    public function test_menu_can_format_text_and_numbers()
+    {
+        $this->assertSame(
+            'Ama has 2 items for GHS 10.50',
+            (string) Menu::build()->format('%s has %d items for GHS %.2f', 'Ama', 2, 10.5)
+        );
+    }
+
     /** @dataProvider data_true_or_false */
     public function test_menu_can_conditionally_adjusted_with_unless($expected, $condition)
     {

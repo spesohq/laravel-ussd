@@ -67,7 +67,7 @@ trait MenuBuilder
         return $this;
     }
 
-    public function format(string $format, array ...$values): static
+    public function format(string $format, mixed ...$values): static
     {
         $this->content .= sprintf($format, ...$values);
 

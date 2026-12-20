@@ -250,6 +250,19 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
+                'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('5656', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONTINUE, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
                 'message' => "Tadaa...\nabracadabra\nHurray!!!!!",
                 'terminating' => true
             ],
@@ -347,6 +360,19 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
+                'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('5656', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONFIRM, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
                 'message' => "Tadaa...\nabracadabra\nHurray!!!!!",
                 'terminating' => true
             ],
@@ -431,11 +457,37 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
+                'message' => "In the\n#.More",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('5656', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONTINUE, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
                 'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
                 'terminating' => false
             ],
             Ussd::build(
                 Context::create('5656', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONTINUE, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
+                'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('6565', '7890', '1')
             )
             ->useInitialState(BeginningState::class)
             ->useContinuingState(ContinuingMode::CONTINUE, 3600, ContinuingState::class)
@@ -486,6 +538,19 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
+                'message' => "In the\n#.More",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('5656', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONFIRM, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
                 'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
                 'terminating' => false
             ],
@@ -500,6 +565,19 @@ final class UssdTest extends TestCase
         $this->assertEquals(
             [
                 'message' => "Wanna continue?\n1.Yes\nAny to start",
+                'terminating' => false
+            ],
+            Ussd::build(
+                Context::create('6565', '7890', '1')
+            )
+            ->useInitialState(BeginningState::class)
+            ->useContinuingState(ContinuingMode::CONFIRM, 3600, ContinuingState::class)
+            ->run()
+        );
+
+        $this->assertEquals(
+            [
+                'message' => "Pick one...Booooom!\n1.Foo\n2.Bar",
                 'terminating' => false
             ],
             Ussd::build(

@@ -14,6 +14,6 @@ class NotBetween implements Decision
 
     public function decide(string $actual): bool
     {
-        return $actual < $this->start || $actual > $this->end;
+        return !(new Between($this->start, $this->end))->decide($actual);
     }
 }
