@@ -4,6 +4,20 @@ All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
 
+## [v3.2.0] - 2026-12-20
+### Changed
+- Resuming a session (`ContinuingMode::CONTINUE` and `ContinuingMode::CONFIRM`) now shows its last screen again and waits for a new answer. Before, the input that came with the resuming request was also used as the answer to that screen, so a caller pressing "1" for "yes, resume" on an "Enter amount" screen had entered an amount of 1. If you relied on a redial's input reaching the resumed state, handle it on the next request instead.
+- The number decisions (`Between`, `GreaterThan`, `GreaterThanOrEqualTo`, `LessThan`, `LessThanOrEqualTo`) no longer match input that is not a number. Before, `Between(1, 100)` accepted `1#` and `LessThan(5)` accepted an empty answer. `NotBetween` now matches everything `Between` does not. Comparing text with text, such as `Between('a', 'f')`, works as before.
+- The session data the package keeps itself now expires 24 hours after the last answer, instead of staying in the cache forever. Change it with `USSD_SESSION_TTL` (the new `session_ttl` setting), or set `session_ttl` to `null` to keep the old behavior. A session that can be resumed is kept for at least the continuing TTL. Values you save in a `Record` are not affected, so keep passing a `ttl` for those.
+
+### Added
+- `Record::setLocale()` accepts an optional `ttl`.
+
+### Fixed
+- `Menu::format()` accepts text and numbers. Before, any value except an array raised a `TypeError`.
+- `ContinuingMode::CONFIRM` no longer asks to resume forever when the previous session's record is gone; confirming then starts a new session.
+- A session that replaces one whose record is gone can now itself be resumed after a dropped call.
+
 ## [v3.1.0] - 2026-08-02
 ### Added
 - Add `Menu::trans()`, `Menu::transLine()` and `Menu::transChoice()` for building menu content from translation files.
