@@ -35,22 +35,19 @@ You can install the package via composer:
 composer require speso/laravel-ussd:^3.0
 ```
 
-For older version use
-
-``` bash
-composer require speso/laravel-ussd:^2.0
-```
+Version 2 is no longer maintained. Its releases stay available for existing applications, and its documentation is in the [V2 README](v2.readme.md).
 
 ### Upgrading from `sparors/laravel-ussd`
 
-As of v3.0.0, this package is published as `speso/laravel-ussd` under the `Speso\Ussd` namespace. If you're on an older `sparors/laravel-ussd` install, upgrading requires two steps:
+As of v3.0.0, this package is published as `speso/laravel-ussd` under the `Speso\Ussd` namespace. Replace the dependency first:
 
-1. Swap the composer dependency:
-   ``` bash
-   composer remove sparors/laravel-ussd
-   composer require speso/laravel-ussd:^3.0
-   ```
-2. Find and replace `Sparors\Ussd` with `Speso\Ussd` across your application (`use` statements, service provider references, config `vendor:publish` calls, etc.). There are no other API or behavior changes in this release, so no further code changes are required.
+``` bash
+composer remove sparors/laravel-ussd
+composer require speso/laravel-ussd:^3.0
+```
+
+- **From a v3 beta:** find and replace `Sparors\Ussd` with `Speso\Ussd` across your application (`use` statements, service provider references, config `vendor:publish` calls, etc.). Read the [changelog](changelog.md) for changes since v3.0.0.
+- **From v2:** changing the namespace is not enough, because states are written differently in v3. Follow the [upgrade guide](https://docs.speso.co/laravel-ussd/upgrading).
 
 ## Documentation
 
