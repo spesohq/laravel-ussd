@@ -3,6 +3,9 @@
 All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
+### Added
+- Add guidelines for [Laravel Boost](https://laravel.com/docs/boost), so AI coding agents know how to write USSD apps with this package. Run `php artisan boost:install` in your app and select `speso/laravel-ussd` to include them. The `ussd-development` skill covers planning an app, payments, SMS, PINs, languages, resuming and going live.
+
 ### Fixed
 - `ussd:lint` now finds flows that start with an `InitialAction`. Before, it stopped with "No root states were given" if the app had no `InitialState`. It also checks the screens under `ussd.namespace` that it cannot follow from that action, and still warns that they were not reached.
 - `ussd:lint` now reports an error when the decision in a `Back`, `Paginate` or `Truncate` does not exist or is not a `Decision`, for example because of a missing import. Before, only customers saw the crash. A missing decision in a `Transition` is now reported too, instead of stopping the command.
