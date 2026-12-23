@@ -63,9 +63,12 @@ class UssdServiceProvider extends ServiceProvider
             LintCommand::class,
         ]);
 
-        AboutCommand::add('USSD', [
-            'Namespace' => config('ussd.namespace'),
-            'Record Store' => config('ussd.record_store') ?? config('cache.default'),
-        ]);
+        // Laravel 8 does not have the about command.
+        if (class_exists(AboutCommand::class)) {
+            AboutCommand::add('USSD', [
+                'Namespace' => config('ussd.namespace'),
+                'Record Store' => config('ussd.record_store') ?? config('cache.default'),
+            ]);
+        }
     }
 }

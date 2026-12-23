@@ -58,7 +58,7 @@ trait MenuBuilder
     ): static {
         $numbering ??= fn (int $index) => $index + 1;
         $offset = max(0, ($page - 1) * ($perPage ?? 0));
-        $items = array_slice($items, $offset, $perPage);
+        $items = array_slice(array_values($items), $offset, $perPage);
 
         foreach ($items as $index => $item) {
             $this->content .= "{$numbering($offset + $index)}{$spacer}{$item}{$divider}";

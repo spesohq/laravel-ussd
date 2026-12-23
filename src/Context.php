@@ -25,9 +25,9 @@ class Context
         $this->bag = [];
     }
 
-    public static function create(string $uid, string $sid, string $input): static
+    public static function create(string $uid, string $sid, ?string $input): static
     {
-        return new static($uid, $sid, $input);
+        return new static($uid, $sid, $input ?? '');
     }
 
     public function with(array $parameters): static

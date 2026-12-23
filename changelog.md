@@ -3,6 +3,34 @@
 All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
+### Added
+- The tests now run on every Laravel version from 8 to 13, and on PHP 8.1 to 8.6.
+- `Context::create()` accepts `null` as the input. Laravel turns an empty input into `null` on the first request.
+
+### Changed
+- **Check this before you upgrade:** sessions are now kept in the cache store you set with `USSD_STORE` (`record_store`). Before, the setting did nothing and sessions stayed in your default store. Sessions that are open while you deploy start again. If you never set it, nothing changes.
+- `Truncate` counts characters. Before, it counted bytes, so text with accents was split too early.
+- `ussd:lint` checks the screens behind an action anywhere in a flow, not only at the start. It may report errors that it missed before.
+- `ussd:exception-handler` creates a handler with a friendly message, instead of one that shows customers the raw error.
+- `isFirstPage()` and `isLastPage()` return `true` or `false`, instead of `1` or `0`.
+- The Laravel Boost guidelines now cover PINs such as `0000`, which `new Equal('0')` also matches, how long to keep saved answers, and retrying an SMS.
+
+### Fixed
+- The package works on Laravel 8. Before, every Artisan command and every session crashed there.
+- No more deprecation messages on PHP 8.4 and 8.5.
+- `Back` leaves a screen that an action showed again, for example after a wrong amount. Before, it opened the same screen.
+- A paginated list that has become shorter shows its last page. Before, a customer who had been on a later page saw an empty one. An empty list has one page, not zero.
+- `Paginate` works when a parent class uses `WithPagination`.
+- `Truncate` never cuts a letter with an accent in half, which could break the JSON reply. It breaks at new lines, so the options of a menu stay whole. Text that fits the limit exactly is not split.
+- Long text starts at the first part when the customer opens it again, and no longer crashes when it has become shorter.
+- An error on the first request of a session that can be resumed reaches your exception handler. Before, the app could crash, or another customer's session could no longer be resumed in a long-running process.
+- `Record::increment()` and `decrement()` work on the database cache store when nothing is saved yet. `getMany()` always keeps the order you asked for.
+- `Length` counts characters, not bytes.
+- `Menu::listing()` accepts arrays with text keys.
+- A class name that does not exist is named in the exception, instead of a `TypeError`.
+- Responses find the context when you use your own class that extends `Context`.
+- In tests, `assertSee()` finds text with accents, slashes and new lines, `useStore()` is used, and `Ussd::test()` accepts an action object.
+- `ussd:lint` and `ussd:graph` accept decisions with arrays, `true`, `false` or `null`. `ussd:graph` explains a flow it cannot draw.
 
 ## [v3.3.0] - 2026-12-23
 ### Added

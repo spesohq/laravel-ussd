@@ -9,6 +9,6 @@ class {{ class }} implements ExceptionHandler
 {
     public function handle(Exception $exception): string
     {
-        return $exception->getMessage();
+        return 'Sorry, something went wrong. Please try again.';
     }
 }

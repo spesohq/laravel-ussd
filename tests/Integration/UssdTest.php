@@ -4,13 +4,13 @@ namespace Speso\Ussd\Tests\Integration;
 
 use Exception;
 use Illuminate\Support\Facades\Lang;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Speso\Ussd\Ussd;
 use Speso\Ussd\Context;
 use Speso\Ussd\Tests\TestCase;
 use Speso\Ussd\Tests\Dummy\BeginningState;
 use Speso\Ussd\Tests\Dummy\FinishingState;
 use Speso\Ussd\Tests\Dummy\CogConfigurator;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Speso\Ussd\ContinuingMode;
 use Speso\Ussd\Tests\Dummy\ContinuingState;
 use Speso\Ussd\Tests\Dummy\LocalizedState;
@@ -799,6 +799,7 @@ final class UssdTest extends TestCase
     }
 
     /** @dataProvider configurator_as */
+    #[DataProvider('configurator_as')]
     public function test_it_can_make_use_of_a_configurator($operator, $configurator)
     {
         $this->assertEquals(

@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Speso\Ussd\Context;
 use Speso\Ussd\ContinuingMode;
 use Speso\Ussd\Contracts\Response;
+use Speso\Ussd\Support\TextSplitter;
 use Speso\Ussd\Ussd;
 
 class SimulateCommand extends Command
@@ -105,7 +106,7 @@ class SimulateCommand extends Command
             }
 
             if ($terminating) {
-                $again = $this->ask('Press enter to dial again, or type :exit to quit', '');
+                $again = (string) $this->ask('Press enter to dial again, or type :exit to quit', '');
 
                 if (in_array(strtolower(trim($again)), [':exit', 'exit'], true)) {
                     return 0;
@@ -118,7 +119,7 @@ class SimulateCommand extends Command
                 continue;
             }
 
-            $reply = $this->ask('Reply', '');
+            $reply = (string) $this->ask('Reply', '');
 
             if (in_array(strtolower(trim($reply)), [':exit', 'exit'], true)) {
                 return 0;
@@ -144,7 +145,7 @@ class SimulateCommand extends Command
         $lines = [];
 
         foreach (explode("\n", $message) as $line) {
-            foreach (explode("\n", wordwrap($line, 40, "\n", true)) as $wrapped) {
+            foreach (TextSplitter::split($line, 40) as $wrapped) {
                 $lines[] = $wrapped;
             }
         }

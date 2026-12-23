@@ -2,6 +2,7 @@
 
 namespace Speso\Ussd\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Speso\Ussd\Tests\Dummy\Lint\BackOnly;
 use Speso\Ussd\Tests\Dummy\Lint\GoodStart;
 use Speso\Ussd\Tests\Dummy\LintDecision\InvalidBackDecision;
@@ -112,6 +113,7 @@ final class LintCommandTest extends TestCase
     }
 
     /** @dataProvider data_states_with_broken_decisions */
+    #[DataProvider('data_states_with_broken_decisions')]
     public function test_lint_command_flags_a_broken_decision_as_an_error($state, $message)
     {
         $this->artisan('ussd:lint', ['states' => [$state]])

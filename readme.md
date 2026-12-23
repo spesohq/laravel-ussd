@@ -10,7 +10,7 @@ New to USSD? Read [how USSD works](https://docs.speso.co/ussd) first.
 
 ## Install
 
-You need Laravel 8 or newer, and PHP 8.1 or newer for the examples below.
+You need Laravel 8 to 13, and PHP 8.1 or newer for the examples below.
 
 ```bash
 composer require speso/laravel-ussd:^3.0

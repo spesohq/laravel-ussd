@@ -5,12 +5,10 @@ namespace Speso\Ussd\Tests;
 use Closure;
 use DateInterval;
 use DateTimeInterface;
-use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use JsonSerializable;
 use PHPUnit\Framework\Assert;
 use ReflectionFunction;
 use Speso\Ussd\Context;
@@ -22,6 +20,7 @@ use Speso\Ussd\Contracts\InitialState;
 use Speso\Ussd\Contracts\Response;
 use Speso\Ussd\Record;
 use Speso\Ussd\Ussd;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class Testing
 {
@@ -113,21 +112,13 @@ class Testing
 
     public function assertSee(string $value): static
     {
-        $item = $this->actors[$this->actor][2];
+        $screen = $this->readable($this->actors[$this->actor][2]);
 
-        if (is_object($item) || is_array($item) || $item instanceof JsonSerializable) {
-            $item = json_encode($item);
-        }
-
-        if ($item instanceof HttpResponse && is_string($item->getContent())) {
-            $item = $item->getContent();
-        }
-
-        if (is_string($item)) {
-            Assert::assertStringContainsString($value, $item);
-        } else {
+        if (null === $screen) {
             Assert::fail('Result for ussd could not be converted to string.');
         }
+
+        Assert::assertStringContainsString($value, $screen);
 
         return $this;
     }
@@ -190,6 +181,10 @@ class Testing
                     ->useInitialState($this->initialState)
                     ->useContinuingState($this->continuingMode, $this->continuingTtl, $this->continuingState);
 
+        if ($this->storeName) {
+            $ussd->useStore($this->storeName);
+        }
+
         $this->applyUses($ussd);
 
         $this->actors[$this->actor][2] = $ussd->run();
@@ -235,6 +230,38 @@ class Testing
 
             throw new InvalidArgumentException('Invalid use provided.');
         }
+    }
+
+    /** JSON hides accents, slashes and new lines behind escapes, so its text is added as the customer sees it. */
+    private function readable(mixed $result): ?string
+    {
+        if ($result instanceof HttpResponse) {
+            $result = $result->getContent();
+        }
+
+        if (is_string($result)) {
+            $decoded = json_decode($result, true);
+            $json = $result;
+        } elseif (is_array($result) || is_object($result)) {
+            $json = (string) json_encode($result);
+            $decoded = json_decode($json, true);
+        } else {
+            return null;
+        }
+
+        if (!is_array($decoded)) {
+            return $json;
+        }
+
+        $texts = [$json];
+
+        array_walk_recursive($decoded, function (mixed $text) use (&$texts) {
+            if (is_string($text)) {
+                $texts[] = $text;
+            }
+        });
+
+        return implode(PHP_EOL, $texts);
     }
 
     private function preventStaleAssertion(): void

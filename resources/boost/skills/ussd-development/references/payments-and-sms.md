@@ -279,7 +279,7 @@ Send SMS from a queued job, never from a screen. Build the idempotency key from 
 $speso->sendSms($order->phone, "You paid GHS {$amount}. Ref: {$order->reference}", "receipt-{$order->reference}")->throw();
 ```
 
-- Speso remembers the key for 24 hours, including failed requests.
+- Speso remembers the key for 24 hours, including failed requests. A retry with the same key may get the first error again, so report an SMS that fails every attempt. Do not switch keys after a timeout or a `5xx`, because the first SMS may have been sent.
 - `402` means the SMS balance is empty. Retrying does not help, so report it. After a top-up, send it again with a new key.
 - Never put a PIN or password in an SMS. For one-time codes, use `/otp/request` and `/otp/verify`.
 

@@ -66,12 +66,12 @@ class ChooseLanguageState implements InitialState
 
     public function useEnglish(Record $record): void
     {
-        $record->setLocale('en');
+        $record->setLocale('en', ttl: 3600);
     }
 
     public function useFrench(Record $record): void
     {
-        $record->setLocale('fr');
+        $record->setLocale('fr', ttl: 3600);
     }
 }
 ```
@@ -91,7 +91,7 @@ Ussd::build($context)
 ```
 
 - `ContinuingMode::CONTINUE` resumes without asking and needs no third argument. `CONFIRM` asks first. `START`, the default, always starts again.
-- The customer sees their last screen again, with their saved answers.
+- The customer sees their last screen again, with their saved answers. A session that reached its last screen is not offered again.
 - Ask for the PIN again before taking money in a resumed session.
 - The screen that asks runs in the new session, before your first screen or action, so it does not know the language yet. If the app has languages, also save the choice with `$record->set('language', 'fr', ttl: 86400, public: true)`. Read it there with `$record->get('language', public: true)`, and pass it on: `->transLine('ussd.resume', [], $language)`.
 

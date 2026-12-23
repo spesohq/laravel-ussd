@@ -8,13 +8,6 @@ use Speso\Ussd\Record;
 
 trait WithPagination
 {
-    private static array $cache = [];
-
-    public function __destruct()
-    {
-        static::$cache = [];
-    }
-
     public function firstPage(): int
     {
         return 1;
@@ -22,30 +15,29 @@ trait WithPagination
 
     public function currentPage(): int
     {
-        $name = get_called_class();
-
-        if (isset(static::$cache[$name])) {
-            return static::$cache[$name];
-        }
-
-        /** @var Record */ $record =  App::make(Record::class);
-        $pageId = Str::of($name)->replace('\\', '')->snake()->append('_page')->value();
+        /** @var Record */ $record = App::make(Record::class);
+        $pageId = (string) Str::of(static::class)->replace('\\', '')->snake()->append('_page');
         $page = $record->get($pageId, 1);
 
-        return static::$cache[$name] = $page;
+        if ($page <= 1) {
+            return 1;
+        }
+
+        // The list may have become shorter since the customer last saw it.
+        return min($page, $this->lastPage());
     }
 
     public function lastPage(): int
     {
-        return ceil(count($this->getItems()) / $this->perPage());
+        return max(1, (int) ceil(count($this->getItems()) / $this->perPage()));
     }
 
-    public function isFirstPage(): int
+    public function isFirstPage(): bool
     {
         return 1 === $this->currentPage();
     }
 
-    public function isLastPage(): int
+    public function isLastPage(): bool
     {
         return $this->currentPage() === $this->lastPage();
     }

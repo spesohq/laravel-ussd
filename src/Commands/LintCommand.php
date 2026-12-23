@@ -25,6 +25,8 @@ use Throwable;
 
 class LintCommand extends Command
 {
+    use DescribesDecisions;
+
     protected $signature = 'ussd:lint
                             {states?* : Root state classes to walk from; defaults to every InitialState/InitialAction discovered in the configured namespace}
                             {--strict : Exit with a non-zero status if any warnings are reported, not just errors}';
@@ -82,13 +84,13 @@ class LintCommand extends Command
             $this->warnings[] = [$class, 'Not reached from the given root state(s). Remove it if unused, or pass its own entry point to ussd:lint if it belongs to a separate flow.'];
         }
 
-        $startsWithAction = [] !== array_filter(
-            $roots,
-            fn (string $class) => is_a($class, InitialAction::class, true)
+        $passesAction = [] !== array_filter(
+            array_keys($visited),
+            fn (string $class) => is_a($class, Action::class, true)
         );
 
-        // An action chooses its next screen in code, so a flow that starts with one hides its screens from the walk.
-        if ($startsWithAction) {
+        // An action chooses its next screen in code, so the walk cannot follow it to the screens behind it.
+        if ($passesAction) {
             foreach ($unreached as $class) {
                 $this->walk($class, $visited);
             }
@@ -167,7 +169,7 @@ class LintCommand extends Command
                 continue;
             }
 
-            $key = $this->decisionKey($transition->match);
+            $key = $this->describeDecision($transition->match);
 
             if (isset($seen[$key])) {
                 $this->warnings[] = [
@@ -237,54 +239,6 @@ class LintCommand extends Command
         return $instance;
     }
 
-    private function decisionKey(array|object|string $match): string
-    {
-        if (is_string($match)) {
-            return class_basename($match);
-        }
-
-        if (is_array($match)) {
-            return $this->formatDecision((string) ($match[0] ?? ''), array_slice($match, 1));
-        }
-
-        $reflected = new ReflectionClass($match);
-        $args = [];
-
-        foreach ($reflected->getConstructor()?->getParameters() ?? [] as $parameter) {
-            if (!$reflected->hasProperty($parameter->getName())) {
-                continue;
-            }
-
-            $property = $reflected->getProperty($parameter->getName());
-            $property->setAccessible(true);
-            $value = $property->getValue($match);
-
-            if ($parameter->isVariadic() && is_array($value)) {
-                array_push($args, ...$value);
-            } else {
-                $args[] = $value;
-            }
-        }
-
-        return $this->formatDecision($match::class, $args);
-    }
-
-    private function formatDecision(string $class, array $args): string
-    {
-        $label = class_basename($class);
-
-        if ([] === $args) {
-            return $label;
-        }
-
-        $formatted = array_map(
-            fn ($value) => is_string($value) ? "'{$value}'" : (string) $value,
-            $args
-        );
-
-        return sprintf('%s(%s)', $label, implode(', ', $formatted));
-    }
-
     private function resolveNamespaceDirectory(string $namespace): ?string
     {
         $namespace = trim($namespace, '\\').'\\';
@@ -345,7 +299,7 @@ class LintCommand extends Command
                 ->after(rtrim($directory, '/').'/')
                 ->beforeLast('.php')
                 ->replace('/', '\\')
-                ->value();
+                ->__toString();
 
             $class = "{$namespace}\\{$relative}";
 

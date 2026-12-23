@@ -2,6 +2,7 @@
 
 namespace Speso\Ussd\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Speso\Ussd\Menu;
 use PHPUnit\Framework\TestCase;
 
@@ -91,6 +92,7 @@ final class MenuTest extends TestCase
     }
 
     /** @dataProvider data_true_or_false */
+    #[DataProvider('data_true_or_false')]
     public function test_menu_can_conditionally_adjusted_with_when($expected, $condition)
     {
         $this->assertEquals(
@@ -114,6 +116,7 @@ final class MenuTest extends TestCase
     }
 
     /** @dataProvider data_true_or_false */
+    #[DataProvider('data_true_or_false')]
     public function test_menu_can_conditionally_adjusted_with_unless($expected, $condition)
     {
         $this->assertEquals(

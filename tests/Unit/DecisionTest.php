@@ -2,6 +2,7 @@
 
 namespace Speso\Ussd\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Speso\Ussd\Contracts\Decision;
 use Speso\Ussd\Decisions\Between;
@@ -13,7 +14,8 @@ use Speso\Ussd\Decisions\NotBetween;
 
 final class DecisionTest extends TestCase
 {
-    /** @dataProvider data_between_decision*/
+    /** @dataProvider data_between_decision */
+    #[DataProvider('data_between_decision')]
     public function test_between_decision_works($value, $bool)
     {
         $decision = new Between(5, 10);
@@ -33,6 +35,7 @@ final class DecisionTest extends TestCase
     }
 
     /** @dataProvider data_number_decisions */
+    #[DataProvider('data_number_decisions')]
     public function test_number_decisions_do_not_match_input_that_is_not_a_number(Decision $decision)
     {
         $this->assertTrue($decision->decide('7'));

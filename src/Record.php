@@ -19,7 +19,7 @@ class Record
         private string $uid,
         private string $gid
     ) {
-        $this->repository = Cache::store($store);
+        $this->repository = Cache::store($store ?? config('ussd.record_store'));
     }
 
     public function __set(string $name, mixed $value): void
@@ -88,9 +88,10 @@ class Record
 
     public function getMany(array $keys, mixed $default = null, bool $public = false): array
     {
-        return array_values(
-            (array) $this->repository->getMultiple($this->ids($keys, $public), $default)
-        );
+        $ids = $this->ids($keys, $public);
+        $values = (array) $this->repository->getMultiple($ids, $default);
+
+        return array_map(fn (string $id) => $values[$id] ?? $default, $ids);
     }
 
     public function setEncrypted(
@@ -121,12 +122,12 @@ class Record
 
     public function increment(string $key, mixed $value = 1, bool $public = false): bool|int
     {
-        return $this->repository->increment($this->id($key, $public), $value);
+        return $this->shift('increment', $this->id($key, $public), $value);
     }
 
     public function decrement(string $key, mixed $value = 1, bool $public = false): bool|int
     {
-        return $this->repository->decrement($this->id($key, $public), $value);
+        return $this->shift('decrement', $this->id($key, $public), $value);
     }
 
     public function forget(string $key, bool $public = false): bool
@@ -137,6 +138,20 @@ class Record
     public function forgetMany(array $keys, bool $public = false): bool
     {
         return $this->repository->deleteMultiple($this->ids($keys, $public));
+    }
+
+    /** Some cache stores, such as the database, only count on a value that is already there. */
+    private function shift(string $method, string $id, mixed $value): bool|int
+    {
+        $result = $this->repository->{$method}($id, $value);
+
+        if (false !== $result) {
+            return $result;
+        }
+
+        $this->repository->add($id, 0);
+
+        return $this->repository->{$method}($id, $value);
     }
 
     private function id(string $key, bool $public): string

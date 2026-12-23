@@ -8,11 +8,13 @@ use ReflectionClass;
 use Speso\Ussd\Attributes\Back;
 use Speso\Ussd\Attributes\Terminate;
 use Speso\Ussd\Attributes\Transition;
-use Speso\Ussd\Contracts\Decision;
 use Speso\Ussd\Contracts\State;
+use Throwable;
 
 class GraphCommand extends Command
 {
+    use DescribesDecisions;
+
     private const HISTORY = '__history__';
 
     protected $signature = 'ussd:graph
@@ -35,7 +37,13 @@ class GraphCommand extends Command
         $visited = [];
         $usesHistory = false;
 
-        $this->walk($initial, $visited, $lines, $usesHistory);
+        try {
+            $this->walk($initial, $visited, $lines, $usesHistory);
+        } catch (Throwable $exception) {
+            $this->error("The diagram cannot be drawn: {$exception->getMessage()}. Run ussd:lint to find the problem.");
+
+            return 1;
+        }
 
         if ($usesHistory) {
             $lines[] = sprintf('%s : Previous state', $this->nodeId(static::HISTORY));
@@ -113,54 +121,6 @@ class GraphCommand extends Command
 
     private function nodeId(string $class): string
     {
-        return Str::of($class)->replace('\\', '_')->value();
-    }
-
-    private function describeDecision(array|Decision|string $match): string
-    {
-        if (is_string($match)) {
-            return class_basename($match);
-        }
-
-        if (is_array($match)) {
-            return $this->formatDecision($match[0], array_slice($match, 1));
-        }
-
-        $reflected = new ReflectionClass($match);
-        $args = [];
-
-        foreach ($reflected->getConstructor()?->getParameters() ?? [] as $parameter) {
-            if (!$reflected->hasProperty($parameter->getName())) {
-                continue;
-            }
-
-            $property = $reflected->getProperty($parameter->getName());
-            $property->setAccessible(true);
-            $value = $property->getValue($match);
-
-            if ($parameter->isVariadic() && is_array($value)) {
-                array_push($args, ...$value);
-            } else {
-                $args[] = $value;
-            }
-        }
-
-        return $this->formatDecision($match::class, $args);
-    }
-
-    private function formatDecision(string $class, array $args): string
-    {
-        $label = class_basename($class);
-
-        if ([] === $args) {
-            return $label;
-        }
-
-        $formatted = array_map(
-            fn ($value) => is_string($value) ? "'{$value}'" : (string) $value,
-            $args
-        );
-
-        return sprintf('%s(%s)', $label, implode(', ', $formatted));
+        return Str::of($class)->replace('\\', '_')->__toString();
     }
 }

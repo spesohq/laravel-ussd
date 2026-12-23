@@ -13,6 +13,6 @@ class Length implements Decision
 
     public function decide(string $actual): bool
     {
-        return strlen($actual) === $this->length;
+        return mb_strlen($actual) === $this->length;
     }
 }

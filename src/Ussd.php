@@ -30,6 +30,7 @@ use Speso\Ussd\Exceptions\InvalidContinueStateException;
 use Speso\Ussd\Exceptions\InvalidStateException;
 use Speso\Ussd\Exceptions\NextStateNotFoundException;
 use Speso\Ussd\Exceptions\NoInitialStateProvided;
+use Speso\Ussd\Support\TextSplitter;
 use Speso\Ussd\Tests\PendingTest;
 use Speso\Ussd\Traits\Conditionable;
 use Speso\Ussd\Traits\UssdBuilder;
@@ -81,7 +82,7 @@ class Ussd
     }
 
     public static function test(
-        InitialState|string $initialState,
+        InitialAction|InitialState|string $initialState,
         int $continuingMode = ContinuingMode::START,
         null|DateInterval|DateTimeInterface|int $continuingTtl = null,
         null|ContinueState|string $continuingState = null
@@ -101,13 +102,10 @@ class Ussd
             Event::dispatch(new SessionTerminated($this->context));
         }
 
-        if (ContinuingMode::START !== $this->continuingMode) {
-            /** @var Record */ $record =  App::make(Record::class);
-            if ($terminating) {
-                $record->forget(static::SPUR, true);
-            } elseif ($spur = $record->get(static::SPUR, public: true)) {
-                $record->set(static::SPUR, $spur, $this->continuingTtl, true);
-            }
+        try {
+            $this->refreshContinuing($terminating);
+        } catch (Exception $exception) {
+            report($exception);
         }
 
         return $this->response instanceof Response
@@ -115,9 +113,29 @@ class Ussd
             : ($this->response)($message, $terminating);
     }
 
+    private function refreshContinuing(bool $terminating): void
+    {
+        if (ContinuingMode::START === $this->continuingMode) {
+            return;
+        }
+
+        $record = new Record($this->storeName, $this->context->uid(), $this->context->gid());
+
+        if ($terminating) {
+            $record->forget(static::SPUR, true);
+
+            return;
+        }
+
+        if ($spur = $record->get(static::SPUR, public: true)) {
+            $record->set(static::SPUR, $spur, $this->continuingTtl, true);
+        }
+    }
+
     /** @return array{0: string, 1: bool} */
     private function operate(): array
     {
+        App::instance(Context::class, $this->context);
         App::instance($this->context::class, $this->context);
 
         $record = new Record($this->storeName, $this->context->uid(), $this->context->gid());
@@ -144,11 +162,17 @@ class Ussd
 
             // The input that resumes a session was never meant as an answer to its last screen.
             if (!$resuming) {
-                $nextState = App::make($nextState);
+                $currentState = $nextState;
 
-                $nextState = $this->next($nextState);
+                [$nextState, $forward] = $this->next(App::make($currentState));
 
                 $nextState = $this->actionable($nextState);
+
+                // An action may show the same screen again, which is not a move.
+                if ($forward && $nextState !== $currentState) {
+                    $this->pushBackState($record, $currentState);
+                    $record->forget($this->stateKey($nextState, 'limit'));
+                }
             }
 
             $this->keepAlive($record, $nextState);
@@ -288,10 +312,11 @@ class Ussd
 
     private function stateKey(string $state, string $suffix): string
     {
-        return Str::of($state)->replace('\\', '')->snake()->append("_{$suffix}")->value();
+        return Str::of($state)->replace('\\', '')->snake()->append("_{$suffix}")->__toString();
     }
 
-    private function next(State $state): string
+    /** @return array{0: string, 1: bool} The next state or action, and whether the customer moved forward to it. */
+    private function next(State $state): array
     {
         $reflected = new ReflectionClass($state);
 
@@ -302,7 +327,7 @@ class Ussd
 
             $limitContent = $attribute->newInstance();
 
-            if ($limitContent->limit > strlen($content)) {
+            if (mb_strlen(trim($content)) <= $limitContent->limit) {
                 continue;
             }
 
@@ -313,19 +338,11 @@ class Ussd
             }
 
             if ($limitContent->more->decide($this->context->input())) {
-                $items = preg_split(
-                    "/ÙÛÚ/",
-                    wordwrap(
-                        $content,
-                        $limitContent->limit - (strlen($limitContent->end) + 1),
-                        "ÙÛÚ",
-                        true
-                    )
-                );
+                $items = $this->split($content, $limitContent);
 
                 /** @var Record */ $record =  App::make(Record::class);
                 $limitId = $this->stateKey($state::class, 'limit');
-                $limit = $record->get($limitId, 1);
+                $limit = min($record->get($limitId, 1), count($items));
 
                 if (count($items) > $limit) {
                     $this->remember($record, [$limitId => $limit + 1]);
@@ -333,7 +350,7 @@ class Ussd
                     continue;
                 }
 
-                return $state::class;
+                return [$state::class, false];
             }
         }
 
@@ -352,11 +369,11 @@ class Ussd
                 }
 
                 if ($paginate->{$key}->decide($this->context->input())) {
-                    if (class_uses($state)[WithPagination::class] ?? null) {
+                    if ($this->paginates($state)) {
                         /** @var WithPagination $state */
                         /** @var Record */ $record =  App::make(Record::class);
                         $pageId = $this->stateKey($state::class, 'page');
-                        $page = $record->get($pageId, 1);
+                        $page = $state->currentPage();
 
                         if ('next' === $key && $state->hasNextPage()) {
                             $this->remember($record, [$pageId => $page + 1]);
@@ -388,7 +405,7 @@ class Ussd
                         App::call($paginate->callback);
                     }
 
-                    return $state::class;
+                    return [$state::class, false];
                 }
             }
         }
@@ -416,7 +433,7 @@ class Ussd
                         App::call($back->callback);
                     }
 
-                    return $previous;
+                    return [$previous, false];
                 }
             }
         }
@@ -441,16 +458,16 @@ class Ussd
                     App::call($transition->callback);
                 }
 
-                if ($transition->to !== $state::class) {
-                    /** @var Record */ $record = App::make(Record::class);
-                    $this->pushBackState($record, $state::class);
-                }
-
-                return $transition->to;
+                return [$transition->to, true];
             }
         }
 
         throw new NextStateNotFoundException($state::class);
+    }
+
+    private function paginates(State $state): bool
+    {
+        return in_array(WithPagination::class, class_uses_recursive($state), true);
     }
 
     private function pushBackState(Record $record, string $state): void
@@ -507,23 +524,15 @@ class Ussd
         foreach ($attributes as $attribute) {
             $limitContent = $attribute->newInstance();
 
-            if ($limitContent->limit > strlen($content)) {
+            if (mb_strlen(trim($content)) <= $limitContent->limit) {
                 continue;
             }
 
-            $items = preg_split(
-                "/ÙÛÚ/",
-                wordwrap(
-                    $content,
-                    $limitContent->limit - (strlen($limitContent->end) + 1),
-                    "ÙÛÚ",
-                    true
-                )
-            );
+            $items = $this->split($content, $limitContent);
 
             /** @var Record */ $record =  App::make(Record::class);
             $limitId = $this->stateKey($state::class, 'limit');
-            $limit = $record->get($limitId, 1);
+            $limit = min($record->get($limitId, 1), count($items));
 
             return [
                 count($items) > $limit
@@ -536,13 +545,19 @@ class Ussd
         return [$content, false];
     }
 
+    /** @return string[] */
+    private function split(string $content, Truncate $truncate): array
+    {
+        return TextSplitter::split($content, $truncate->limit - (mb_strlen($truncate->end) + 1));
+    }
+
     private function terminating(State $state, bool $more): bool
     {
         if ($more) {
             return false;
         }
 
-        if (class_uses($state)[WithPagination::class] ?? null) {
+        if ($this->paginates($state)) {
             /** @var WithPagination $state */
             if ($state->hasNextPage()) {
                 return false;

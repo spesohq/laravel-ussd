@@ -60,7 +60,7 @@ class AmountState implements State
 
     public function saveAmount(Context $context, Record $record): void
     {
-        $record->set('amount', $context->input(), ttl: 300);
+        $record->set('amount', $context->input(), ttl: 3600);
     }
 }
 
@@ -96,6 +96,7 @@ class DoneState implements State
 - All are in `Speso\Ussd\Decisions`: `Equal`, `NotEqual`, `Between`, `NotBetween`, `GreaterThan`, `GreaterThanOrEqualTo`, `LessThan`, `LessThanOrEqualTo`, `In`, `NotIn`, `IsNumeric`, `Length`, `Regex`, `Fallback`.
 - `In` and `NotIn` take separate arguments, not an array: `new In('1', '2')`.
 - Number decisions accept decimals. For whole numbers only, use `new Regex('/^[0-9]+$/')`.
+- `Equal` and `In` compare numbers by value, so `new Equal('0')` also matches `0000`. Where that matters, such as a back key on a PIN screen, use `new Regex('/^0$/')`.
 
 ### Actions
 
@@ -118,7 +119,7 @@ class LoadAccountAction implements Action
 
 - `$context->uid()` is the session ID, `$context->gid()` is the phone number and `$context->input()` is the latest answer.
 - `Record` values belong to one session. Pass `public: true` to keep a value under the phone number, across sessions.
-- Always pass a `ttl` when saving. Without one, the value stays in the cache.
+- Always pass a `ttl` when saving. Without one, the value stays in the cache. Each answer keeps the session open, but does not extend values you saved. Use an hour (`3600`), so an answer cannot expire in the middle of a call.
 - Save PINs and other private values with `setEncrypted()`, and read them with `getEncrypted()`.
 - Sessions live in the Laravel cache. With more than one server, use a shared store such as Redis.
 
@@ -143,7 +144,7 @@ $reply = Ussd::build($context)
     ->run();
 ```
 
-- `Context::create()` takes strings. Input is an empty string on the first request, never `null`.
+- `Context::create()` takes strings. Input can be `null`, which counts as an empty string.
 - Always set an exception handler. Without one, the customer sees the raw error text.
 - Match the response class to the provider: `SpesoResponse`, `AfricasTalkingResponse`, `ArkeselResponse`, `MoolreResponse`, `NaloResponse` or `NsanoResponse`.
 - `useContinuingState()` lets a customer resume after a dropped call.

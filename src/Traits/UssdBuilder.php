@@ -39,7 +39,7 @@ trait UssdBuilder
         throw_unless(
             $configurator instanceof Configurator,
             InvalidConfiguratorException::class,
-            $configurator::class
+            is_string($configurator) ? $configurator : $configurator::class
         );
 
         $configurator->configure($this);
@@ -56,7 +56,7 @@ trait UssdBuilder
         throw_unless(
             $initialState instanceof InitialState || $initialState instanceof InitialAction,
             InvalidInitialStateException::class,
-            $initialState::class
+            is_string($initialState) ? $initialState : $initialState::class
         );
 
         $this->initialState = $initialState;
@@ -82,13 +82,12 @@ trait UssdBuilder
         $this->continuingMode = $continuingMode;
         $this->continuingTtl = $continuingTtl;
 
-        if (ContinuingMode::CONFIRM === $continuingMode) {
-            throw_unless(
-                $continuingState instanceof ContinueState,
-                InvalidContinueStateException::class,
-                isset($continuingState) ? $continuingState::class : null
-            );
-        }
+        throw_unless(
+            $continuingState instanceof ContinueState
+                || (null === $continuingState && ContinuingMode::CONFIRM !== $continuingMode),
+            InvalidContinueStateException::class,
+            is_object($continuingState) ? $continuingState::class : $continuingState
+        );
 
         $this->continuingState = $continuingState;
 
@@ -104,7 +103,7 @@ trait UssdBuilder
         throw_unless(
             $response instanceof Response || $response instanceof Closure,
             InvalidResponseException::class,
-            $response::class
+            is_string($response) ? $response : $response::class
         );
 
         $this->response = $response;
@@ -121,7 +120,7 @@ trait UssdBuilder
         throw_unless(
             $exceptionHandler instanceof ExceptionHandler || $exceptionHandler instanceof Closure,
             InvalidExceptionHandlerException::class,
-            $exceptionHandler::class
+            is_string($exceptionHandler) ? $exceptionHandler : $exceptionHandler::class
         );
 
         $this->exceptionHandler = $exceptionHandler;

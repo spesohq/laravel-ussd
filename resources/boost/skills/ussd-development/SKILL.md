@@ -34,7 +34,7 @@ Then write the flow down before coding: each screen, its text, and where each an
 - Your server has 8 seconds to reply to Speso. Queue anything slow, such as payments, SMS and supplier calls.
 - A session closes after 5 minutes without an answer, or after 30 requests. Keep flows short.
 - Keep each screen under 160 characters. Paginate lists, and use `Truncate` for long text.
-- Use `0` for back on every screen after the first. Do not also use it as a list item.
+- Use `0` for back on every screen after the first. Do not also use it as a list item. On a screen that asks for a PIN, match it with `new Regex('/^0$/')`, because `new Equal('0')` also matches the PIN `0000`.
 - Show a confirmation screen with the full details before anything that costs money.
 - When an answer is wrong, say so. Send `Fallback` to an error screen with `#[Back(match: new Fallback())]`, which returns to the question. Do not use a `Transition` to return, because that leaves the error screen in the back history.
 - Letters outside the basic SMS alphabet, such as `ç`, `ê` or `ɛ`, can cut the limit to about 70 characters for the whole screen or SMS. Shorten those texts, or leave the accent out.
@@ -108,7 +108,7 @@ class VerifySpesoSignature
 }
 ```
 
-Speso sends `session_id`, `msisdn`, `network` (`MTN`, `VOD` or `ATL`), `input` and `type`. Pass the network to your screens with `Context::create(...)->with(['network' => $request->input('network')])`.
+Speso sends `session_id`, `msisdn`, `network` (`MTN`, `VOD` or `ATL`), `input` and `type`. `type` is `initiation` when the customer dials, and `response` after that. Pass the network to your screens with `Context::create(...)->with(['network' => $request->input('network')])`.
 
 ## 6. Admin pages
 
