@@ -3,6 +3,8 @@
 All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
+
+## [v3.4.0] - 2026-12-23
 ### Added
 - The tests now run on every Laravel version from 8 to 13, and on PHP 8.1 to 8.6.
 - `Context::create()` accepts `null` as the input. Laravel turns an empty input into `null` on the first request.
