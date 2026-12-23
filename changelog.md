@@ -3,6 +3,8 @@
 All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
+
+## [v3.3.0] - 2026-12-23
 ### Added
 - Add guidelines for [Laravel Boost](https://laravel.com/docs/boost), so AI coding agents know how to write USSD apps with this package. Run `php artisan boost:install` in your app and select `speso/laravel-ussd` to include them. The `ussd-development` skill covers planning an app, payments, SMS, PINs, languages, resuming and going live.
 
