@@ -3,6 +3,10 @@
 All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
+### Fixed
+- `ussd:lint` now finds flows that start with an `InitialAction`. Before, it stopped with "No root states were given" if the app had no `InitialState`. It also checks the screens under `ussd.namespace` that it cannot follow from that action, and still warns that they were not reached.
+- `ussd:lint` now reports an error when the decision in a `Back`, `Paginate` or `Truncate` does not exist or is not a `Decision`, for example because of a missing import. Before, only customers saw the crash. A missing decision in a `Transition` is now reported too, instead of stopping the command.
+- `ussd:state --cont` creates a class that works. Before, it was missing the import for `Decision`, which crashed the app and `ussd:lint`.
 
 ## [v3.2.0] - 2026-12-20
 ### Changed

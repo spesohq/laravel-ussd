@@ -8,15 +8,20 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionAttribute;
 use ReflectionClass;
 use Speso\Ussd\Attributes\Back;
+use Speso\Ussd\Attributes\Paginate;
 use Speso\Ussd\Attributes\Terminate;
 use Speso\Ussd\Attributes\Transition;
+use Speso\Ussd\Attributes\Truncate;
 use Speso\Ussd\Contracts\Action;
 use Speso\Ussd\Contracts\ContinueState;
+use Speso\Ussd\Contracts\Decision;
 use Speso\Ussd\Contracts\InitialAction;
 use Speso\Ussd\Contracts\InitialState;
 use Speso\Ussd\Contracts\State;
+use Throwable;
 
 class LintCommand extends Command
 {
@@ -46,7 +51,7 @@ class LintCommand extends Command
 
         $namespace = trim(config('ussd.namespace', 'App\Ussd'), '\\');
         $directory = $this->resolveNamespaceDirectory($namespace);
-        $discovered = $directory ? $this->discoverStates($namespace, $directory) : [];
+        $discovered = $directory ? $this->discoverScreensAndRoots($namespace, $directory) : [];
 
         if ([] === $roots) {
             $roots = array_values(array_filter(
@@ -67,15 +72,29 @@ class LintCommand extends Command
             $this->walk($root, $visited);
         }
 
-        foreach ($discovered as $class) {
-            if (isset($visited[$class]) || is_a($class, ContinueState::class, true)) {
-                continue;
-            }
+        $reachedCount = count($visited);
+        $unreached = array_filter(
+            $discovered,
+            fn (string $class) => !isset($visited[$class]) && !is_a($class, ContinueState::class, true)
+        );
 
+        foreach ($unreached as $class) {
             $this->warnings[] = [$class, 'Not reached from the given root state(s). Remove it if unused, or pass its own entry point to ussd:lint if it belongs to a separate flow.'];
         }
 
-        $this->report(count($visited));
+        $startsWithAction = [] !== array_filter(
+            $roots,
+            fn (string $class) => is_a($class, InitialAction::class, true)
+        );
+
+        // An action chooses its next screen in code, so a flow that starts with one hides its screens from the walk.
+        if ($startsWithAction) {
+            foreach ($unreached as $class) {
+                $this->walk($class, $visited);
+            }
+        }
+
+        $this->report($reachedCount);
 
         if ([] !== $this->errors) {
             return 1;
@@ -127,10 +146,27 @@ class LintCommand extends Command
             }
         }
 
+        foreach ($backs as $attribute) {
+            $this->checkDecisions($class, $attribute, ['match']);
+        }
+
+        foreach ($reflected->getAttributes(Paginate::class) as $attribute) {
+            $this->checkDecisions($class, $attribute, ['next', 'previous']);
+        }
+
+        foreach ($reflected->getAttributes(Truncate::class) as $attribute) {
+            $this->checkDecisions($class, $attribute, ['more']);
+        }
+
         $seen = [];
 
         foreach ($transitions as $attribute) {
-            $transition = $attribute->newInstance();
+            $transition = $this->checkDecisions($class, $attribute, ['match']);
+
+            if (null === $transition) {
+                continue;
+            }
+
             $key = $this->decisionKey($transition->match);
 
             if (isset($seen[$key])) {
@@ -165,6 +201,42 @@ class LintCommand extends Command
         }
     }
 
+    /** @param string[] $properties */
+    private function checkDecisions(string $class, ReflectionAttribute $attribute, array $properties): ?object
+    {
+        $name = class_basename($attribute->getName());
+
+        try {
+            $instance = $attribute->newInstance();
+        } catch (Throwable $exception) {
+            $this->errors[] = [$class, "#[{$name}] cannot be used: {$exception->getMessage()}"];
+
+            return null;
+        }
+
+        foreach ($properties as $property) {
+            $decision = $instance->{$property};
+
+            if (null === $decision || $decision instanceof Decision) {
+                continue;
+            }
+
+            $decisionClass = is_array($decision) ? (string) ($decision[0] ?? '') : $decision;
+
+            if (!class_exists($decisionClass)) {
+                $this->errors[] = [$class, "#[{$name}] decision [{$decisionClass}] does not exist."];
+
+                continue;
+            }
+
+            if (!is_a($decisionClass, Decision::class, true)) {
+                $this->errors[] = [$class, "#[{$name}] decision [{$decisionClass}] does not implement Decision."];
+            }
+        }
+
+        return $instance;
+    }
+
     private function decisionKey(array|object|string $match): string
     {
         if (is_string($match)) {
@@ -172,7 +244,7 @@ class LintCommand extends Command
         }
 
         if (is_array($match)) {
-            return $this->formatDecision($match[0], array_slice($match, 1));
+            return $this->formatDecision((string) ($match[0] ?? ''), array_slice($match, 1));
         }
 
         $reflected = new ReflectionClass($match);
@@ -255,7 +327,7 @@ class LintCommand extends Command
     }
 
     /** @return string[] */
-    private function discoverStates(string $namespace, string $directory): array
+    private function discoverScreensAndRoots(string $namespace, string $directory): array
     {
         $namespace = trim($namespace, '\\');
         $classes = [];
@@ -281,7 +353,7 @@ class LintCommand extends Command
                 continue;
             }
 
-            if (in_array(State::class, class_implements($class) ?: [], true)) {
+            if (is_a($class, State::class, true) || is_a($class, InitialAction::class, true)) {
                 $classes[] = $class;
             }
         }

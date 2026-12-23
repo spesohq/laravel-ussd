@@ -4,6 +4,13 @@ namespace Speso\Ussd\Tests\Integration;
 
 use Speso\Ussd\Tests\Dummy\Lint\BackOnly;
 use Speso\Ussd\Tests\Dummy\Lint\GoodStart;
+use Speso\Ussd\Tests\Dummy\LintDecision\InvalidBackDecision;
+use Speso\Ussd\Tests\Dummy\LintDecision\MissingBackDecision;
+use Speso\Ussd\Tests\Dummy\LintDecision\MissingBackDecisionClass;
+use Speso\Ussd\Tests\Dummy\LintDecision\MissingPaginateDecision;
+use Speso\Ussd\Tests\Dummy\LintDecision\MissingTransitionDecision;
+use Speso\Ussd\Tests\Dummy\LintDecision\MissingTruncateDecision;
+use Speso\Ussd\Tests\Dummy\LintDecision\ValidBackDecision;
 use Speso\Ussd\Tests\Dummy\StartState;
 use Speso\Ussd\Tests\TestCase;
 
@@ -91,5 +98,43 @@ final class LintCommandTest extends TestCase
     {
         $this->artisan('ussd:lint', ['states' => [BackOnly::class], '--strict' => true])
             ->assertExitCode(1);
+    }
+
+    public function test_lint_command_discovers_an_initial_action_and_checks_the_screens_it_may_open()
+    {
+        config(['ussd.namespace' => 'Speso\\Ussd\\Tests\\Dummy\\LintAction']);
+
+        $this->artisan('ussd:lint')
+            ->doesntExpectOutputToContain('No root states were given')
+            ->expectsOutputToContain('BrokenScreen: Has no #[Transition], #[Back] or #[Terminate] attribute')
+            ->expectsOutputToContain('OpenedByAction: Not reached from the given root state(s)')
+            ->assertExitCode(1);
+    }
+
+    /** @dataProvider data_states_with_broken_decisions */
+    public function test_lint_command_flags_a_broken_decision_as_an_error($state, $message)
+    {
+        $this->artisan('ussd:lint', ['states' => [$state]])
+            ->expectsOutputToContain($message)
+            ->assertExitCode(1);
+    }
+
+    public static function data_states_with_broken_decisions()
+    {
+        return [
+            [MissingBackDecision::class, '#[Back] cannot be used'],
+            [MissingBackDecisionClass::class, '#[Back] decision'],
+            [InvalidBackDecision::class, 'does not implement Decision'],
+            [MissingPaginateDecision::class, '#[Paginate] decision'],
+            [MissingTruncateDecision::class, '#[Truncate] cannot be used'],
+            [MissingTransitionDecision::class, '#[Transition] cannot be used'],
+        ];
+    }
+
+    public function test_lint_command_accepts_a_decision_given_as_an_array()
+    {
+        $this->artisan('ussd:lint', ['states' => [ValidBackDecision::class]])
+            ->expectsOutputToContain('No issues found')
+            ->assertExitCode(0);
     }
 }

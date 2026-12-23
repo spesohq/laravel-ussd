@@ -2,6 +2,8 @@
 
 namespace Speso\Ussd\Tests\Integration;
 
+use Speso\Ussd\Contracts\ContinueState;
+use Speso\Ussd\Decisions\Equal;
 use Speso\Ussd\Tests\TestCase;
 use Illuminate\Support\Facades\File;
 
@@ -29,6 +31,30 @@ final class CommandTest extends TestCase
         $this->artisan($command, ['name' => $class])
             ->expectsOutputToContain('already exists.')
             ->assertExitCode(0);
+    }
+
+    public function test_state_command_creates_a_continuing_state_that_can_be_used()
+    {
+        $path = app_path('Ussd/States/GeneratedResumeState.php');
+
+        File::delete($path);
+
+        try {
+            $this->artisan('ussd:state', ['name' => 'GeneratedResumeState', '--cont' => true])->assertExitCode(0);
+
+            $contents = File::get($path);
+        } finally {
+            File::delete($path);
+        }
+
+        $this->assertStringContainsString('use Speso\\Ussd\\Contracts\\Decision;', $contents);
+
+        eval(substr($contents, strlen('<?php')));
+
+        $state = new \App\Ussd\States\GeneratedResumeState();
+
+        $this->assertInstanceOf(ContinueState::class, $state);
+        $this->assertInstanceOf(Equal::class, $state->confirm());
     }
 
     public static function data_available_make_commands()

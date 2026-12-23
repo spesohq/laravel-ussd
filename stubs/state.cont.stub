@@ -4,6 +4,7 @@ namespace {{ namespace }};
 
 use Speso\Ussd\Menu;
 use Speso\Ussd\Decisions\Equal;
+use Speso\Ussd\Contracts\Decision;
 use Speso\Ussd\Contracts\ContinueState;
 
 class {{ class }} implements ContinueState
