@@ -606,7 +606,7 @@ final class UssdTest extends TestCase
     {
         $this->assertEquals(
             [
-                'message' => "In the sophisticated world\n1.The quick brown fox jumps over the lazy dog.\n2.A journey of a thousand miles begins with a single step.\n3.Success\n#.More",
+                'message' => "In the sophisticated world\n1.The quick brown fox jumps over the lazy dog.\n2.A journey of a thousand miles begins with a single step.\n#.More",
                 'terminating' => false,
             ],
             Ussd::build(
@@ -618,7 +618,7 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
-                'message' => "is not final, failure is not fatal: It is the courage to continue that counts.\n#.Next",
+                'message' => "3.Success is not final, failure is not fatal: It is the courage to continue that counts.\n#.Next",
                 'terminating' => false
             ],
             Ussd::build(
@@ -630,7 +630,7 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
-                'message' => "In the sophisticated world\n4.In the middle of difficulty lies opportunity.\n5.The only way to do great work is to love what you do.\n6.Believe\n#.More",
+                'message' => "In the sophisticated world\n4.In the middle of difficulty lies opportunity.\n5.The only way to do great work is to love what you do.\n#.More",
                 'terminating' => false
             ],
             Ussd::build(
@@ -642,7 +642,7 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
-                'message' => "you can and you're halfway there.\n#.Next",
+                'message' => "6.Believe you can and you're halfway there.\n#.Next",
                 'terminating' => false
             ],
             Ussd::build(
@@ -654,7 +654,7 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
-                'message' => "In the sophisticated world\n7.The future belongs to those who believe in the beauty of their dreams.\n8.Don't watch the clock; do what it does.\n#.More",
+                'message' => "In the sophisticated world\n7.The future belongs to those who believe in the beauty of their dreams.\n#.More",
                 'terminating' => false
             ],
             Ussd::build(
@@ -666,7 +666,7 @@ final class UssdTest extends TestCase
 
         $this->assertEquals(
             [
-                'message' => "Keep going.\n9.The best way to predict the future is to create it.\n#.Next",
+                'message' => "8.Don't watch the clock; do what it does. Keep going.\n9.The best way to predict the future is to create it.\n#.Next",
                 'terminating' => false
             ],
             Ussd::build(

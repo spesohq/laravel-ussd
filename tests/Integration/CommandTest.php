@@ -2,6 +2,7 @@
 
 namespace Speso\Ussd\Tests\Integration;
 
+use LogicException;
 use Speso\Ussd\Contracts\ContinueState;
 use Speso\Ussd\Decisions\Equal;
 use Speso\Ussd\Tests\TestCase;
@@ -58,6 +59,41 @@ final class CommandTest extends TestCase
 
         $this->assertInstanceOf(ContinueState::class, $state);
         $this->assertInstanceOf(Equal::class, $state->confirm());
+    }
+
+    /** @dataProvider data_commands_with_a_method_to_fill_in */
+    #[DataProvider('data_commands_with_a_method_to_fill_in')]
+    public function test_a_generated_class_says_what_is_missing(string $command, array $options, string $class, string $method, array $arguments)
+    {
+        $path = app_path('Ussd/'.str_replace('\\', '/', $class).'.php');
+
+        File::delete($path);
+
+        try {
+            $this->artisan($command, ['name' => class_basename($class)] + $options)->assertExitCode(0);
+
+            $contents = File::get($path);
+        } finally {
+            File::delete($path);
+        }
+
+        eval(substr($contents, strlen('<?php')));
+
+        $generated = "App\\Ussd\\{$class}";
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(class_basename($class)."::{$method}()");
+
+        (new $generated())->{$method}(...$arguments);
+    }
+
+    public static function data_commands_with_a_method_to_fill_in()
+    {
+        return [
+            ['ussd:action', [], 'Actions\\GeneratedAction', 'execute', []],
+            ['ussd:action', ['--init' => true], 'Actions\\GeneratedInitialAction', 'execute', []],
+            ['ussd:response', [], 'Responses\\GeneratedResponse', 'respond', ['Hello', true]],
+        ];
     }
 
     public static function data_available_make_commands()

@@ -4,6 +4,7 @@ namespace Speso\Ussd\Tests\Integration;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Speso\Ussd\Attributes\Back;
 use Speso\Ussd\Attributes\Paginate;
 use Speso\Ussd\Attributes\Transition;
 use Speso\Ussd\Context;
@@ -57,6 +58,20 @@ final class SessionLifetimeTest extends TestCase
         }
 
         $this->assertSame('page 2 fr', $this->answer('#'));
+    }
+
+    public function test_later_screens_keep_the_page_of_a_list()
+    {
+        config(['ussd.session_ttl' => 300]);
+
+        $session = Ussd::test(RememberedList::class)->start()->input('#')->input('1')->assertSee('Details');
+
+        foreach (range(1, 3) as $step) {
+            Carbon::setTestNow(now()->addSeconds(200));
+            $session->input('wrong')->assertSee('Details');
+        }
+
+        $session->input('0')->assertSee('Page 2');
     }
 
     public function test_a_session_can_be_resumed_for_the_whole_continuing_ttl()
@@ -142,5 +157,37 @@ class LifetimeListState implements State
     public function perPage(): int
     {
         return 1;
+    }
+}
+
+#[Paginate(next: new Equal('#'))]
+#[Transition(to: ItemDetails::class, match: new Fallback())]
+class RememberedList implements InitialState
+{
+    use WithPagination;
+
+    public function render(): Menu
+    {
+        return Menu::build()->text("Page {$this->currentPage()}");
+    }
+
+    public function getItems(): array
+    {
+        return ['A', 'B', 'C'];
+    }
+
+    public function perPage(): int
+    {
+        return 1;
+    }
+}
+
+#[Back(match: new Equal('0'))]
+#[Transition(to: ItemDetails::class, match: new Fallback())]
+class ItemDetails implements State
+{
+    public function render(): Menu
+    {
+        return Menu::build()->text('Details');
     }
 }

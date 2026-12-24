@@ -48,6 +48,7 @@ class Ussd
     private const CURB = '__curb__';
     private const LIVE = '__live__';
     private const STACK = '__stack__';
+    private const SPOTS = '__spots__';
 
     private Context $context;
     private ?string $storeName;
@@ -264,7 +265,7 @@ class Ussd
     {
         $values = [static::LIVE => $state, static::INIT => true];
 
-        foreach ([static::STACK, $this->stateKey($state, 'page'), $this->stateKey($state, 'limit')] as $key) {
+        foreach ([static::STACK, static::SPOTS, ...$record->get(static::SPOTS, [])] as $key) {
             if ($record->has($key)) {
                 $values[$key] = $record->get($key);
             }
@@ -280,6 +281,14 @@ class Ussd
     private function remember(Record $record, array $values): void
     {
         $record->setMany($values, $this->lifetime());
+    }
+
+    /** The page of a list or the part of a long text, listed so that later screens keep it alive too. */
+    private function rememberSpot(Record $record, string $key, int $value): void
+    {
+        $spots = [...$record->get(static::SPOTS, []), $key];
+
+        $this->remember($record, [$key => $value, static::SPOTS => array_values(array_unique($spots))]);
     }
 
     /** A session has to outlive its own lifetime when a redial may still resume it. */
@@ -345,7 +354,7 @@ class Ussd
                 $limit = min($record->get($limitId, 1), count($items));
 
                 if (count($items) > $limit) {
-                    $this->remember($record, [$limitId => $limit + 1]);
+                    $this->rememberSpot($record, $limitId, $limit + 1);
                 } else {
                     continue;
                 }
@@ -376,9 +385,9 @@ class Ussd
                         $page = $state->currentPage();
 
                         if ('next' === $key && $state->hasNextPage()) {
-                            $this->remember($record, [$pageId => $page + 1]);
+                            $this->rememberSpot($record, $pageId, $page + 1);
                         } elseif ('previous' === $key && $state->hasPreviousPage()) {
-                            $this->remember($record, [$pageId => $page - 1]);
+                            $this->rememberSpot($record, $pageId, $page - 1);
                         } else {
                             continue;
                         }
@@ -392,7 +401,7 @@ class Ussd
                             $limit = $record->get($limitId, 1);
 
                             if ($limit > 1) {
-                                $this->remember($record, [$limitId => 1]);
+                                $this->rememberSpot($record, $limitId, 1);
                             }
                         }
                     }

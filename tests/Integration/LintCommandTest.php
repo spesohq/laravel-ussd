@@ -4,6 +4,7 @@ namespace Speso\Ussd\Tests\Integration;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Speso\Ussd\Tests\Dummy\Lint\BackOnly;
+use Speso\Ussd\Tests\Dummy\Lint\ContinueOnly;
 use Speso\Ussd\Tests\Dummy\Lint\GoodStart;
 use Speso\Ussd\Tests\Dummy\LintDecision\InvalidBackDecision;
 use Speso\Ussd\Tests\Dummy\LintDecision\MissingBackDecision;
@@ -41,10 +42,24 @@ final class LintCommandTest extends TestCase
 
     public function test_lint_command_flags_a_back_only_state_as_a_warning()
     {
-        $this->artisan('ussd:lint', ['states' => [GoodStart::class]])
+        $this->artisan('ussd:lint', ['states' => [BackOnly::class]])
             ->expectsOutputToContain('Warnings:')
             ->expectsOutputToContain('Only has a #[Back] attribute')
+            ->assertExitCode(0);
+    }
+
+    public function test_lint_command_accepts_a_back_only_state_opened_from_another_screen()
+    {
+        $this->artisan('ussd:lint', ['states' => [GoodStart::class]])
+            ->doesntExpectOutputToContain('Only has a #[Back] attribute')
             ->assertExitCode(1);
+    }
+
+    public function test_lint_command_accepts_a_continue_state_given_by_name()
+    {
+        $this->artisan('ussd:lint', ['states' => [ContinueOnly::class]])
+            ->doesntExpectOutputToContain('Has no #[Transition]')
+            ->assertExitCode(0);
     }
 
     public function test_lint_command_flags_a_broken_transition_target_as_an_error()

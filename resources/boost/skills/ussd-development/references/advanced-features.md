@@ -36,7 +36,18 @@ class BundlesState implements State
 }
 ```
 
-In real apps, `getItems()` reads the database in a fixed order. The action finds the item at `$context->input() - 1` in the same query. It returns the error screen if the answer is not a whole number or there is no such item. `Back` works across actions, because only screens are remembered.
+In real apps, `getItems()` reads the database in a fixed order. An item can be removed while the customer is choosing, which moves the others up. So save the IDs the customer sees, and find the answer in those:
+
+```php
+// In render(), the one thing to save there. Running it twice does no harm.
+$record->set('bundle_ids', Bundle::orderBy('id')->pluck('id')->all(), ttl: 3600);
+
+// In the action
+$number = preg_match('/^[1-9][0-9]*$/', $context->input()) ? (int) $context->input() : 0;
+$bundle = Bundle::find($record->get('bundle_ids', [])[$number - 1] ?? null);
+```
+
+Use one query for both the names and the IDs. If `$bundle` is `null`, return a screen that says the item is not available. `Back` works across actions, because only screens are remembered.
 
 `Record` also has `has()`, `setMany()`, `getMany()`, `increment()`, `forget()` and `forgetMany()`.
 

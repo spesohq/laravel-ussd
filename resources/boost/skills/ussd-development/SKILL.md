@@ -55,7 +55,7 @@ Then write the flow down before coding: each screen, its text, and where each an
 - Store money as whole pesewas in an integer column, never as a float. Store phone numbers in one format: Speso sends `233244123456`.
 - Save the price on the order, so later price changes do not alter it.
 - Calculate prices on the server when you create the order. Attributes cannot call `config()`, so check limits that come from config in a custom decision. See `references/advanced-features.md`.
-- To choose from a list, find the item by its position in the same ordered query the screen used, and check it belongs to this customer.
+- To choose from a list, save the IDs in the order the customer saw them, and find the answer in those. Never count again in a new query: if an item was removed meanwhile, the customer gets the wrong one. See `references/advanced-features.md`.
 
 ## 4. Identify customers and protect PINs
 
@@ -124,7 +124,7 @@ Speso sends `session_id`, `msisdn`, `network` (`MTN`, `VOD` or `ATL`), `input` a
 - When the phone number matters, post signed requests to your endpoint with a helper like the one below. Use one `session_id` for each call.
 - `SpesoResponse` returns `message` and `action`. `action` is `prompt` while the session is open and `end` on the last screen.
 - Use `Http::fake()` and `Queue::fake()`, so tests never call Speso.
-- Finish with `php artisan ussd:lint` and the full test suite. Lint cannot see where an action leads, so it may warn that those screens are unreachable.
+- Finish with `php artisan ussd:lint` and the full test suite. Lint cannot see where an action leads, so it may warn that those screens are not reached.
 
 ```php
 private function dial(string $sessionId, string $phone, string $input = ''): TestResponse

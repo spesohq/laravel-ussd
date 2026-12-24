@@ -30,6 +30,22 @@ final class SimulateCommandTest extends TestCase
             ->assertExitCode(0);
     }
 
+    public function test_simulate_command_stops_when_nobody_can_answer()
+    {
+        $this->artisan('ussd:simulate', ['state' => StartState::class, '--no-interaction' => true])
+            ->expectsOutputToContain('needs someone to type the answers')
+            ->assertExitCode(1);
+    }
+
+    public function test_simulate_command_shows_every_key_that_was_pressed()
+    {
+        $this->artisan('ussd:simulate', ['state' => StartState::class])
+            ->expectsQuestion('Reply', '*')
+            ->expectsOutputToContain('**#')
+            ->expectsQuestion('Press enter to dial again, or type :exit to quit', ':exit')
+            ->assertExitCode(0);
+    }
+
     public function test_simulate_command_can_restart_the_call_without_ending_the_session()
     {
         $this->artisan('ussd:simulate', ['state' => StartState::class])

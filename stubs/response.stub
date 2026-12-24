@@ -2,12 +2,13 @@
 
 namespace {{ namespace }};
 
+use LogicException;
 use Speso\Ussd\Contracts\Response;
 
 class {{ class }} implements Response
 {
     public function respond(string $message, bool $terminating): mixed
     {
-        //
+        throw new LogicException('Return the reply your USSD provider expects from {{ class }}::respond().');
     }
 }

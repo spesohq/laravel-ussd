@@ -2,12 +2,13 @@
 
 namespace {{ namespace }};
 
+use LogicException;
 use Speso\Ussd\Contracts\InitialAction;
 
 class {{ class }} implements InitialAction
 {
     public function execute(): string
     {
-        //
+        throw new LogicException('Return the class name of the next state or action from {{ class }}::execute().');
     }
 }

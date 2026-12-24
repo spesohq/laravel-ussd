@@ -4,6 +4,19 @@ All notable changes to `laravel Ussd` will be documented in this file.
 
 ## [Unreleased]
 
+## [v3.4.1] - 2026-12-24
+### Changed
+- `ussd:lint` only warns that a screen has just a `Back` when it is the first screen. An error screen that other screens open is fine, so `--strict` no longer fails because of one.
+- The Laravel Boost guidelines now say how to find the item a customer chose when the list changed meanwhile, that `Truncate` endings cannot be translated, when to use `--strict`, and to save only plain values in a `Record`.
+
+### Fixed
+- `Truncate` no longer cuts a menu option in two, such as `0.` on one part and `Back` on the next. The notes for v3.4.0 said that options stay whole, but that was only true for options without spaces. A line that is too long for one part still breaks at a space.
+- The page of a list, and the part of a long text, last as long as the rest of the session. Before, they expired while the customer was on later screens.
+- `ussd:simulate` stops when nobody can type an answer, such as with `--no-interaction` or when piped answers run out. Before, it never ended.
+- `ussd:simulate` shows a `*` at the end of the answers.
+- `ussd:lint` accepts a `ContinueState` that you give by name.
+- A new action or response says what to fill in, instead of failing with a `TypeError`.
+
 ## [v3.4.0] - 2026-12-23
 ### Added
 - The tests now run on every Laravel version from 8 to 13, and on PHP 8.1 to 8.6.

@@ -28,6 +28,12 @@ class SimulateCommand extends Command
 
     public function handle(): int
     {
+        if (!$this->input->isInteractive()) {
+            $this->error('ussd:simulate needs someone to type the answers. Use Ussd::test() to check a flow without a terminal.');
+
+            return 1;
+        }
+
         $state = $this->argument('state');
 
         if (!class_exists($state)) {
@@ -108,7 +114,7 @@ class SimulateCommand extends Command
             if ($terminating) {
                 $again = (string) $this->ask('Press enter to dial again, or type :exit to quit', '');
 
-                if (in_array(strtolower(trim($again)), [':exit', 'exit'], true)) {
+                if ($this->hangsUp($again)) {
                     return 0;
                 }
 
@@ -121,7 +127,7 @@ class SimulateCommand extends Command
 
             $reply = (string) $this->ask('Reply', '');
 
-            if (in_array(strtolower(trim($reply)), [':exit', 'exit'], true)) {
+            if ($this->hangsUp($reply)) {
                 return 0;
             }
 
@@ -136,8 +142,18 @@ class SimulateCommand extends Command
             }
 
             $input = $reply;
-            $dialed = trim("{$dialed}*{$reply}", '*');
+            $dialed = '' === $dialed ? $reply : "{$dialed}*{$reply}";
         }
+    }
+
+    private function hangsUp(string $reply): bool
+    {
+        // Symfony turns the input non-interactive when it runs out of piped answers.
+        if (!$this->input->isInteractive()) {
+            return true;
+        }
+
+        return in_array(strtolower(trim($reply)), [':exit', 'exit'], true);
     }
 
     private function renderScreen(string $message, string $dialed, bool $terminating): void

@@ -174,6 +174,22 @@ final class EdgeCaseTest extends TestCase
         $this->assertSame(['a', 'b'], TextSplitter::split('ab', 0));
     }
 
+    public function test_splitting_text_never_cuts_a_menu_option()
+    {
+        $this->assertSame(
+            ["Fresh coffee beans\n1. Buy", '0. Back to list'],
+            TextSplitter::split("Fresh coffee beans\n1. Buy\n0. Back to list", 31)
+        );
+        $this->assertSame(
+            ['Café moulu très fin', "1. Acheter\n0. Retour"],
+            TextSplitter::split("Café moulu très fin\n1. Acheter\n0. Retour", 22)
+        );
+        $this->assertSame(
+            ["Beans\none two", "three four\n1. Buy"],
+            TextSplitter::split("Beans\none two three four\n1. Buy", 17)
+        );
+    }
+
     public function test_back_returns_to_the_part_the_customer_left()
     {
         ChangingText::$text = 'one one one two two two three three';

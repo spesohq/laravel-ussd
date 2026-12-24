@@ -72,6 +72,7 @@ class LintCommand extends Command
 
         foreach ($roots as $root) {
             $this->walk($root, $visited);
+            $this->checkRoot($root);
         }
 
         $reachedCount = count($visited);
@@ -140,12 +141,9 @@ class LintCommand extends Command
         $backs = $reflected->getAttributes(Back::class);
         $terminates = $reflected->getAttributes(Terminate::class);
 
-        if ([] === $transitions && [] === $terminates) {
-            if ([] === $backs) {
-                $this->errors[] = [$class, 'Has no #[Transition], #[Back] or #[Terminate] attribute. Reaching this state will always throw a NextStateNotFoundException.'];
-            } else {
-                $this->warnings[] = [$class, 'Only has a #[Back] attribute, with no #[Transition] or #[Terminate]. Reaching this state will throw a NextStateNotFoundException whenever the back-navigation stack is empty.'];
-            }
+        // The answer on a ContinueState is read by its confirm() method, not by attributes.
+        if ([] === [...$transitions, ...$backs, ...$terminates] && !is_a($class, ContinueState::class, true)) {
+            $this->errors[] = [$class, 'Has no #[Transition], #[Back] or #[Terminate] attribute. Reaching this state will always throw a NextStateNotFoundException.'];
         }
 
         foreach ($backs as $attribute) {
@@ -201,6 +199,22 @@ class LintCommand extends Command
 
             $this->walk($transition->to, $visited);
         }
+    }
+
+    /** Every other screen is opened from one that Back can return to. */
+    private function checkRoot(string $class): void
+    {
+        $reflected = new ReflectionClass($class);
+
+        if ([] === $reflected->getAttributes(Back::class)) {
+            return;
+        }
+
+        if ([] !== [...$reflected->getAttributes(Transition::class), ...$reflected->getAttributes(Terminate::class)]) {
+            return;
+        }
+
+        $this->warnings[] = [$class, 'Only has a #[Back] attribute, with no #[Transition] or #[Terminate]. As the first screen it has nothing to go back to, so any answer throws a NextStateNotFoundException.'];
     }
 
     /** @param string[] $properties */
